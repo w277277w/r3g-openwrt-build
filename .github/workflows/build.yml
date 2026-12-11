@@ -59,7 +59,21 @@ jobs:
         run: |
           cd openwrt
           ./scripts/feeds update -a
+
+          # xray-core 25.2.21 needs Go >= 1.23, but 23.05.4 ships Go 1.21.
+          # Use the Go 1.23.12 toolchain from the openwrt-24.10 packages branch.
+          rm -rf feeds/packages/lang/golang
+          cp -r ../vendor/golang feeds/packages/lang/golang
+
           ./scripts/feeds install -a
+
+          # The original firmware used the newer small-package builds of these two
+          # (xray-core 25.2.21, adguardhome 0.107.57). Official 23.05.4 has older
+          # versions, so promote the small-package sources to core packages.
+          for pkg in xray-core adguardhome; do
+            rm -rf "package/feeds/packages/$pkg" "package/feeds/small/$pkg"
+            cp -r "feeds/small/$pkg" "package/$pkg"
+          done
 
       - name: Configure firmware
         run: |

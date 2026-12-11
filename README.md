@@ -17,6 +17,7 @@
 | 第三方源 | small-package 等 | `kenzok8/small-package` @ `e16b0b8`（2025-02-25，版本号完全对应） |
 | TurboACC | luci-app-turboacc 1.3 + kmod-nft-fullcone + 修补的 firewall4/nftables/libnftnl | 同版本，固定到 `chenmozhijin/turboacc` 2024-07 快照（见 `scripts/prepare-turboacc.sh`） |
 | default-settings / ipv6helper / ddns-scripts_aliyun | 已安装 | 从 coolsnowwolf/lede 移植并内置到 `packages/` |
+| Go 工具链 | 未知（需 >= 1.23 才能编 xray 25.2.21） | `vendor/golang`（openwrt-24.10 的 Go 1.23.12） |
 | 管理地址 | 192.168.5.1，root / password | 相同（由 `default-settings` 的首次启动脚本设置） |
 
 ### 已知差异（不影响功能）
@@ -24,7 +25,11 @@
 - 个别包的版本号字符串会有差别：原固件的 `luci-app-socat`、`luci-i18n-socat`、
   `luci-i18n-turboacc` 来自一个已删除的第三方源，重建时使用 small-package /
   turboacc 中的等价包，功能一致但 `git-xxxx` 版本串不同。
-- `ddns-scripts` 使用 23.05.4 发布源（2.8.2-43），原固件是更早的 2.8.2-42。
+- `xray-core`、`adguardhome` 刻意使用 small-package 的较新版本（25.2.21 /
+  0.107.57），与原固件一致；其余重名包（ddns-scripts、sing-box、microsocks 等）
+  沿用 23.05.4 官方源，也与原固件一致。
+- 官方 23.05 源的 Go 是 1.21，无法编译 xray 25.x，所以 workflow 会用
+  `vendor/golang`（Go 1.23.12）替换 `feeds/packages/lang/golang`。
 - 因为启用了 fullcone 内核补丁，`kernel` 的 vermagic 哈希可能与官方 23.05.4
   不同；固件内所有 kmod 都是同一次编译出来的，能正常工作，但**不要**再从官方
   源安装内核模块（会提示版本不匹配）。
@@ -83,6 +88,7 @@ configs/r3g.seed              编译配置（目标机型 + 405 个软件包）
 expected-packages.txt         原固件包清单（用于比对）
 feeds.conf                    固定到具体 commit 的软件源
 packages/                     从 lede 移植的 3 个包
+vendor/golang                 Go 1.23.12 工具链（openwrt-24.10 分支）
 scripts/prepare-turboacc.sh   固定版本的 TurboACC/fullcone 补丁脚本
 scripts/verify-manifest.sh    编译产物包清单比对
 ```
