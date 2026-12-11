@@ -126,7 +126,7 @@ jobs:
               # suffix (libjson-c5, libnghttp2-14, ...) while the config
               # symbol is the unversioned source name.
               out = {name, name.replace('-', '')}
-              for pat in (r'([0-9]{6,})$', r'[-_.]?[0-9]+([-_.][0-9]+)*$'):
+              for pat in (r'[0-9]+$', r'[-_.][0-9]+([-_.][0-9]+)*$'):
                   out.add(re.sub(pat, '', name))
               return out
 
