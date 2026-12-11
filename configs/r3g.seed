@@ -3,6 +3,10 @@ CONFIG_TARGET_ramips=y
 CONFIG_TARGET_ramips_mt7621=y
 CONFIG_TARGET_ramips_mt7621_DEVICE_xiaomi_mi-router-3g=y
 
+# Chinese (Simplified) translations. The luci-i18n-* packages are hidden
+# symbols whose default follows this language switch.
+CONFIG_LUCI_LANG_zh_Hans=y
+
 # === packages present in the original firmware (extracted from /usr/lib/opkg/status) ===
 CONFIG_PACKAGE_6in4=y
 CONFIG_PACKAGE_adguardhome=y

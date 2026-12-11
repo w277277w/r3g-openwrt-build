@@ -120,14 +120,27 @@ jobs:
           expected = [l.strip() for l in open('../expected-packages.txt') if l.strip()]
           cfg = open('.config', encoding='utf-8', errors='replace').read()
           selected = set(re.findall(r'^CONFIG_PACKAGE_(\S+)=y$', cfg, re.M))
+
+          def candidates(name):
+              # binary packages of ABI-versioned libraries carry a version
+              # suffix (libjson-c5, libnghttp2-14, ...) while the config
+              # symbol is the unversioned source name.
+              out = {name, name.replace('-', '')}
+              for pat in (r'([0-9]{6,})$', r'[-_.]?[0-9]+([-_.][0-9]+)*$'):
+                  out.add(re.sub(pat, '', name))
+              return out
+
           missing = [p for p in expected if p not in ('kernel', 'libc') and p not in selected]
+          real = [p for p in missing if not (candidates(p) & selected)]
           print('selected package symbols:', len(selected))
           print('expected packages:', len(expected))
-          if missing:
-              print('NOT SELECTED (%d):' % len(missing))
-              print('\n'.join(missing))
+          print('not directly selected: %d, explained by ABI naming: %d'
+                % (len(missing), len(missing) - len(real)))
+          if real:
+              print('MISSING (%d):' % len(real))
+              print('\n'.join(real))
           else:
-              print('all expected packages are selected')
+              print('all expected packages are selected (or pulled as ABI deps)')
           PY
           echo "== defconfig warnings/errors =="
           make defconfig 2>&1 | grep -iE "warning|error" | head -50 || true
