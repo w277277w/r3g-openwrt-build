@@ -2,6 +2,11 @@ name: Build Xiaomi R3G firmware
 
 on:
   workflow_dispatch:
+    inputs:
+      skip_build:
+        description: "Only resolve config/packages (about 10 min), do not compile"
+        type: boolean
+        default: false
   push:
     branches: [main]
 
@@ -84,12 +89,34 @@ jobs:
           echo "== selected target =="
           grep -E '^CONFIG_TARGET_(BOARD|SUBTARGET|PROFILE|ramips)' ../build.config
 
+      - name: Check config selections
+        run: |
+          cd openwrt
+          python3 - <<'PY'
+          import re
+          expected = [l.strip() for l in open('../expected-packages.txt') if l.strip()]
+          cfg = open('.config', encoding='utf-8', errors='replace').read()
+          selected = set(re.findall(r'^CONFIG_PACKAGE_(\S+)=y$', cfg, re.M))
+          missing = [p for p in expected if p not in ('kernel', 'libc') and p not in selected]
+          print('selected package symbols:', len(selected))
+          print('expected packages:', len(expected))
+          if missing:
+              print('NOT SELECTED (%d):' % len(missing))
+              print('\n'.join(missing))
+          else:
+              print('all expected packages are selected')
+          PY
+          echo "== defconfig warnings/errors =="
+          make defconfig 2>&1 | grep -iE "warning|error" | head -50 || true
+
       - name: Download package sources
+        if: ${{ github.event_name != 'workflow_dispatch' || !inputs.skip_build }}
         run: |
           cd openwrt
           make download -j"$(nproc)" || (sleep 15; make download -j"$(nproc)")
 
       - name: Build firmware
+        if: ${{ github.event_name != 'workflow_dispatch' || !inputs.skip_build }}
         run: |
           cd openwrt
           make -j"$(nproc)" V=w
@@ -98,6 +125,7 @@ jobs:
 
       - name: Compare package set with original firmware
         continue-on-error: true
+        if: ${{ github.event_name != 'workflow_dispatch' || !inputs.skip_build }}
         run: |
           MANIFEST="$(ls openwrt/bin/targets/ramips/mt7621/*.manifest | head -n1)"
           echo "using manifest: $MANIFEST"
