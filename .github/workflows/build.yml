@@ -54,6 +54,29 @@ jobs:
       - name: Install pinned feeds.conf
         run: cp feeds.conf openwrt/feeds.conf
 
+      - name: Fetch pinned small-package snapshot
+        run: |
+          # The pinned commit e16b0b8 was orphaned by a force-push and can no
+          # longer be cloned, but GitHub still serves its tree as a tarball.
+          curl -L --retry 5 --retry-delay 5 -o small-package.tar.gz \
+            "https://codeload.github.com/kenzok8/small-package/tar.gz/e16b0b8770391728dfbac270b473313b91664328"
+          mkdir -p openwrt/small-src
+          tar -xzf small-package.tar.gz -C openwrt/small-src --strip-components=1
+          rm -f small-package.tar.gz
+          # Give it a git history so luci.mk can compute the same
+          # git-25.056.59184-xxxxxx version strings as the original build.
+          cd openwrt/small-src
+          git init -q
+          git add -A
+          GIT_AUTHOR_NAME="small-package snapshot" \
+          GIT_AUTHOR_EMAIL="snapshot@localhost" \
+          GIT_COMMITTER_NAME="small-package snapshot" \
+          GIT_COMMITTER_EMAIL="snapshot@localhost" \
+          GIT_AUTHOR_DATE="2025-02-25T16:26:24Z" \
+          GIT_COMMITTER_DATE="2025-02-25T16:26:24Z" \
+            git commit -q -m "small-package snapshot at e16b0b8770391728dfbac270b473313b91664328"
+          echo "small-src files: $(find . -type f | wc -l)"
+
       - name: Apply pinned TurboACC (patched firewall4/nftables/libnftnl + kmod-nft-fullcone)
         run: bash scripts/prepare-turboacc.sh openwrt
 

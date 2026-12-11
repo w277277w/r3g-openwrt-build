@@ -14,7 +14,7 @@
 | --- | --- | --- |
 | 基础系统 | OpenWrt 23.05.4 `r24012-d8dd03c46f`，ramips/mt7621 | 相同（tag `v23.05.4`，版本号被该 tag 硬编码） |
 | 官方 feed | 23.05.4 发布版固定 commit | 相同（见 `feeds.conf`） |
-| 第三方源 | small-package 等 | `kenzok8/small-package` @ `e16b0b8`（2025-02-25，版本号完全对应） |
+| 第三方源 | small-package 等 | `kenzok8/small-package` @ `e16b0b8`（2025-02-25，版本号完全对应；该 commit 已被 force-push 孤立，用 codeload tarball 固定） |
 | TurboACC | luci-app-turboacc 1.3 + kmod-nft-fullcone + 修补的 firewall4/nftables/libnftnl | 同版本，固定到 `chenmozhijin/turboacc` 2024-07 快照（见 `scripts/prepare-turboacc.sh`） |
 | default-settings / ipv6helper / ddns-scripts_aliyun | 已安装 | 从 coolsnowwolf/lede 移植并内置到 `packages/` |
 | Go 工具链 | 未知（需 >= 1.23 才能编 xray 25.2.21） | `vendor/golang`（openwrt-24.10 的 Go 1.23.12） |
@@ -30,6 +30,10 @@
   沿用 23.05.4 官方源，也与原固件一致。
 - 官方 23.05 源的 Go 是 1.21，无法编译 xray 25.x，所以 workflow 会用
   `vendor/golang`（Go 1.23.12）替换 `feeds/packages/lang/golang`。
+- `kenzok8/small-package` 在 2025 年之后被 force-push 改写过历史，目标 commit
+  `e16b0b8` 已经无法 clone（`unable to read tree`），但 GitHub 仍能按 commit
+  下载 tarball。workflow 因此下载快照到 `openwrt/small-src`，并在
+  `feeds.conf` 中用 `src-link` 把它当作本地 feed。
 - 因为启用了 fullcone 内核补丁，`kernel` 的 vermagic 哈希可能与官方 23.05.4
   不同；固件内所有 kmod 都是同一次编译出来的，能正常工作，但**不要**再从官方
   源安装内核模块（会提示版本不匹配）。
@@ -49,10 +53,29 @@
 ```bash
 git clone --depth 1 --branch v23.05.4 https://github.com/openwrt/openwrt.git openwrt
 cp feeds.conf openwrt/feeds.conf
+
+# 固定版 small-package 快照（该 commit 已被 force-push 孤立，只能走 tarball）
+curl -L -o small.tar.gz \
+  "https://codeload.github.com/kenzok8/small-package/tar.gz/e16b0b8770391728dfbac270b473313b91664328"
+mkdir -p openwrt/small-src
+tar -xzf small.tar.gz -C openwrt/small-src --strip-components=1
+rm small.tar.gz
+( cd openwrt/small-src && git init -q && git add -A && \
+  GIT_AUTHOR_NAME=snapshot GIT_AUTHOR_EMAIL=s@localhost \
+  GIT_COMMITTER_NAME=snapshot GIT_COMMITTER_EMAIL=s@localhost \
+  GIT_AUTHOR_DATE=2025-02-25T16:26:24Z GIT_COMMITTER_DATE=2025-02-25T16:26:24Z \
+  git commit -q -m "small-package snapshot at e16b0b8" )
+
 bash scripts/prepare-turboacc.sh openwrt
 cp -r packages/* openwrt/package/
 cd openwrt
-./scripts/feeds update -a && ./scripts/feeds install -a
+./scripts/feeds update -a
+rm -rf feeds/packages/lang/golang && cp -r ../vendor/golang feeds/packages/lang/golang
+./scripts/feeds install -a
+for pkg in xray-core adguardhome; do
+  rm -rf "package/feeds/packages/$pkg" "package/feeds/small/$pkg"
+  cp -r "feeds/small/$pkg" "package/$pkg"
+done
 cp ../configs/r3g.seed .config && make defconfig
 make download -j8 && make -j$(nproc)
 ```
